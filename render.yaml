@@ -1,0 +1,24 @@
+# Render blueprint — connect this repo at https://dashboard.render.com/blueprints
+# and Render will provision the service from this file.
+
+services:
+  - type: web
+    name: financial-rag-agent
+    runtime: docker
+    plan: free            # spins down after 15 min idle; upgrade to "starter" for an always-on service ($7/mo)
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    autoDeploy: true
+    healthCheckPath: /documents
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false        # set the actual secret value in the Render dashboard
+      - key: AGENTIC_RAG_INDEX
+        value: /data/index
+
+    # Persistent disk requires plan >= "starter" (~$7/mo web + $0.25/GB-month disk).
+    # Without it, the vector index resets on every restart. Uncomment to enable:
+    # disk:
+    #   name: index
+    #   mountPath: /data
+    #   sizeGB: 1

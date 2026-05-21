@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual envs
+.venv/
+venv/
+env/
+.env
+.env.*
+!.env.example
+
+# Caches
+.hf-cache/
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Vector index (built artifact, not source)
+data/index/
+!data/.gitkeep
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Claude Code workspace metadata
+.claude/
+
+# Logs
+*.log

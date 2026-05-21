@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>agentic-rag · financial PDFs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-0: #07090c;
+      --bg-1: #0c1118;
+      --bg-2: #131a24;
+      --bg-3: #1b2433;
+      --line: #1f2a3a;
+      --line-2: #2a3850;
+      --text: #cfd6e2;
+      --text-dim: #8693a8;
+      --text-faint: #4f5b73;
+      --accent: #5dd4ff;
+      --accent-2: #b78bff;
+      --good: #6fff8f;
+      --warn: #ffd86b;
+      --bad: #ff7a8e;
+      --pink: #ff8ed2;
+      --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+      --sans: "Inter", system-ui, -apple-system, sans-serif;
+      --radius: 8px;
+      --radius-sm: 6px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; }
+    body {
+      font-family: var(--mono);
+      background: radial-gradient(1200px 600px at 20% -10%, #0f1826 0%, var(--bg-0) 60%);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.55;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ---------- top bar ---------- */
+    .topbar {
+      display: flex; align-items: center; gap: 14px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(7, 9, 12, 0.85);
+      backdrop-filter: blur(8px);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .brand {
+      font-family: var(--sans);
+      font-weight: 700; font-size: 14px; letter-spacing: -0.01em;
+      color: var(--text);
+    }
+    .brand .dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent); margin-right: 8px;
+      box-shadow: 0 0 12px var(--accent);
+      animation: pulse 2.4s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .brand .tag {
+      display: inline-block; margin-left: 8px; padding: 2px 6px;
+      font-size: 10px; color: var(--accent-2);
+      background: rgba(183, 139, 255, 0.08);
+      border: 1px solid rgba(183, 139, 255, 0.25);
+      border-radius: 4px; text-transform: uppercase; letter-spacing: 0.1em;
+    }
+    .topbar .sep { flex: 1; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; font-size: 11px;
+      background: var(--bg-2); border: 1px solid var(--line);
+      border-radius: 999px; color: var(--text-dim);
+    }
+    .pill b { color: var(--text); font-weight: 600; }
+    .pill .led {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--good);
+      box-shadow: 0 0 8px var(--good);
+    }
+    .pill .led.idle  { background: var(--text-faint); box-shadow: none; }
+    .pill .led.warn  { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+    .pill .led.bad   { background: var(--bad);  box-shadow: 0 0 8px var(--bad); }
+
+    /* ---------- layout ---------- */
+    .layout {
+      display: grid; grid-template-columns: 320px 1fr;
+      gap: 0; max-width: 1400px; margin: 0 auto;
+      min-height: calc(100vh - 49px);
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { border-right: none; border-bottom: 1px solid var(--line); }
+    }
+
+    .sidebar {
+      border-right: 1px solid var(--line);
+      padding: 20px 18px; background: rgba(12, 17, 24, 0.4);
+    }
+    .main { padding: 20px 24px 60px; }
+
+    .h {
+      font-family: var(--sans); font-weight: 600; font-size: 11px;
+      letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-faint);
+      margin: 0 0 10px;
+    }
+    .h .count { color: var(--accent); margin-left: 6px; }
+
+    /* ---------- upload ---------- */
+    .drop {
+      border: 1.5px dashed var(--line-2); border-radius: var(--radius);
+      padding: 22px 16px; text-align: center;
+      transition: border-color 0.15s, background 0.15s;
+      background: var(--bg-1);
+      cursor: pointer;
+    }
+    .drop:hover, .drop.over {
+      border-color: var(--accent); background: rgba(93, 212, 255, 0.04);
+    }
+    .drop .icon { font-size: 22px; margin-bottom: 6px; opacity: 0.6; }
+    .drop .label { color: var(--text); font-size: 12px; }
+    .drop .hint { color: var(--text-faint); font-size: 11px; margin-top: 4px; }
+    .drop input { display: none; }
+
+    .status { min-height: 16px; margin-top: 8px; font-size: 11px; color: var(--warn); }
+    .status.ok { color: var(--good); }
+    .status.err { color: var(--bad); }
+
+    /* ---------- doc list ---------- */
+    .doclist { list-style: none; padding: 0; margin: 14px 0 0; }
+    .doclist li {
+      padding: 8px 10px; margin-bottom: 4px;
+      background: var(--bg-1); border: 1px solid var(--line);
+      border-radius: var(--radius-sm); font-size: 11px;
+    }
+    .doclist .id {
+      color: var(--accent); font-weight: 600;
+      word-break: break-all; font-size: 11.5px;
+    }
+    .doclist .meta { color: var(--text-faint); margin-top: 2px; font-size: 10.5px; }
+    .doclist .empty { color: var(--text-faint); font-style: italic; }
+
+    /* ---------- ask ---------- */
+    .askbar {
+      display: flex; gap: 8px; align-items: stretch;
+      background: var(--bg-1); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 4px;
+      transition: border-color 0.15s;
+    }
+    .askbar:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(93, 212, 255, 0.08); }
+    .askbar .prompt {
+      color: var(--accent); padding: 8px 10px 8px 12px; font-weight: 600;
+      user-select: none;
+    }
+    .askbar input {
+      flex: 1; padding: 8px 4px; border: none; outline: none;
+      background: transparent; color: var(--text);
+      font: 13px var(--mono);
+    }
+    .askbar input::placeholder { color: var(--text-faint); }
+    .askbar button {
+      padding: 6px 14px; font-family: var(--mono); font-size: 12px; font-weight: 600;
+      background: var(--accent); color: var(--bg-0);
+      border: none; border-radius: var(--radius-sm); cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: filter 0.15s;
+    }
+    .askbar button:hover:not(:disabled) { filter: brightness(1.1); }
+    .askbar button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .examples .ex {
+      font-size: 11px; color: var(--text-dim); cursor: pointer;
+      padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px;
+      background: transparent; transition: all 0.15s;
+    }
+    .examples .ex:hover { color: var(--accent); border-color: var(--accent); }
+
+    /* ---------- trace ---------- */
+    .trace { margin-top: 22px; }
+    .trace .empty {
+      padding: 40px 20px; text-align: center;
+      color: var(--text-faint); font-size: 12px;
+    }
+
+    .step {
+      margin: 10px 0; position: relative;
+      animation: slideIn 0.25s ease-out;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .step-head {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 11px; padding: 2px 0 4px;
+    }
+    .step-tag {
+      font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 2px 7px; border-radius: 4px; font-size: 10px;
+    }
+    .step-num { color: var(--text-faint); font-size: 10px; }
+    .step-time { color: var(--text-faint); font-size: 10px; margin-left: auto; }
+
+    .step-body {
+      padding: 10px 14px; border-left: 2px solid; border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      background: var(--bg-1);
+      white-space: pre-wrap; word-wrap: break-word;
+      font-size: 12.5px;
+    }
+
+    .step.user .step-tag       { background: rgba(255,255,255,0.08); color: var(--text); }
+    .step.user .step-body      { border-color: var(--text); background: var(--bg-2); font-weight: 500; }
+    .step.thinking .step-tag   { background: rgba(183,139,255,0.12); color: var(--accent-2); }
+    .step.thinking .step-body  { border-color: var(--accent-2); color: var(--text); font-style: italic; }
+    .step.tool_call .step-tag  { background: rgba(93,212,255,0.12); color: var(--accent); }
+    .step.tool_call .step-body { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+    .step.tool_result .step-tag{ background: rgba(111,255,143,0.12); color: var(--good); }
+    .step.tool_result .step-body{ border-color: var(--good); }
+    .step.tool_result.err .step-tag  { background: rgba(255,122,142,0.15); color: var(--bad); }
+    .step.tool_result.err .step-body { border-color: var(--bad); color: var(--bad); }
+    .step.answer .step-tag     { background: rgba(111,255,143,0.18); color: var(--good); }
+    .step.answer .step-body    {
+      border-color: var(--good);
+      background: linear-gradient(180deg, rgba(111,255,143,0.05), var(--bg-1));
+      font-size: 13.5px; font-family: var(--sans); line-height: 1.65;
+      padding: 16px 18px;
+    }
+    .step.error .step-tag      { background: rgba(255,122,142,0.15); color: var(--bad); }
+    .step.error .step-body     { border-color: var(--bad); color: var(--bad); }
+
+    /* citation badges in answer text */
+    .cite {
+      display: inline-block; padding: 1px 6px;
+      font-family: var(--mono); font-size: 11px; font-weight: 600;
+      color: var(--accent); background: rgba(93,212,255,0.08);
+      border: 1px solid rgba(93,212,255,0.25); border-radius: 4px;
+      cursor: pointer; transition: all 0.15s;
+      margin: 0 1px;
+    }
+    .cite:hover { background: var(--accent); color: var(--bg-0); }
+    .cite.highlight { animation: flash 1.2s ease-out; }
+    @keyframes flash {
+      0%   { background: var(--accent); color: var(--bg-0); }
+      100% { background: rgba(93,212,255,0.08); color: var(--accent); }
+    }
+
+    /* evidence panel */
+    .evidence {
+      margin: 12px 0 16px; padding: 12px 14px;
+      background: var(--bg-1); border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+    }
+    .evidence-head {
+      font-size: 10px; color: var(--text-faint); text-transform: uppercase;
+      letter-spacing: 0.12em; font-weight: 600; margin-bottom: 8px;
+    }
+    .ev-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 6px 8px; border-radius: 4px;
+      font-size: 11.5px;
+      transition: background 0.15s;
+    }
+    .ev-row:hover { background: var(--bg-2); }
+    .ev-row.highlight { background: rgba(93,212,255,0.08); }
+    .ev-row .ev-id {
+      color: var(--accent); font-weight: 600; word-break: break-all;
+      flex: 1;
+    }
+    .ev-row .ev-page { color: var(--text-dim); font-size: 10.5px; }
+    .ev-row .ev-bar {
+      width: 60px; height: 4px; background: var(--bg-3); border-radius: 2px;
+      overflow: hidden; position: relative;
+    }
+    .ev-row .ev-bar > div {
+      height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    }
+    .ev-row .ev-score { color: var(--text-faint); font-size: 10.5px; width: 38px; text-align: right; }
+
+    /* spinner for live streaming */
+    .live-cursor {
+      display: inline-block; width: 8px; height: 14px;
+      background: var(--accent); margin-left: 4px; vertical-align: text-bottom;
+      animation: blink 1s steps(2, start) infinite;
+    }
+    @keyframes blink { to { visibility: hidden; } }
+  </style>
+</head>
+<body>
+
+  <!-- ============ TOP BAR ============ -->
+  <div class="topbar">
+    <span class="brand">
+      <span class="dot"></span>
+      agentic-rag
+      <span class="tag">financial PDFs</span>
+    </span>
+    <span class="sep"></span>
+    <span class="pill" id="pill-model"><span class="led idle"></span>model <b id="model-name">sonnet-4-5</b></span>
+    <span class="pill" id="pill-docs"><b id="doc-count">0</b> docs</span>
+    <span class="pill" id="pill-chunks"><b id="chunk-count">0</b> chunks</span>
+    <span class="pill" id="pill-state"><span class="led idle" id="state-led"></span><span id="state-text">idle</span></span>
+  </div>
+
+  <!-- ============ LAYOUT ============ -->
+  <div class="layout">
+
+    <!-- ====== SIDEBAR ====== -->
+    <aside class="sidebar">
+
+      <div class="h">corpus · ingest</div>
+      <label class="drop" id="drop">
+        <div class="icon">⬆</div>
+        <div class="label">drop .pdf · or click</div>
+        <div class="hint">extract → chunk → embed</div>
+        <input type="file" id="pdf" accept="application/pdf">
+      </label>
+      <div class="status" id="ingest-status"></div>
+
+      <div class="h" style="margin-top: 22px;">indexed <span class="count" id="docs-count-h">0</span></div>
+      <ul class="doclist" id="docs"></ul>
+
+    </aside>
+
+    <!-- ====== MAIN ====== -->
+    <main class="main">
+
+      <div class="h">query</div>
+      <div class="askbar">
+        <span class="prompt">&gt;</span>
+        <input type="text" id="question"
+               placeholder="ask anything about the indexed documents..."
+               autocomplete="off" spellcheck="false">
+        <button id="ask">ask ↵</button>
+      </div>
+      <div class="examples" id="examples">
+        <button class="ex">what was revenue last quarter?</button>
+        <button class="ex">summarize the key risk factors</button>
+        <button class="ex">compute YoY growth in operating income</button>
+        <button class="ex">what documents are indexed?</button>
+      </div>
+
+      <div class="trace" id="trace">
+        <div class="empty">no trace yet — upload a PDF and ask a question</div>
+      </div>
+
+    </main>
+  </div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let stepCount = 0;
+
+// ---------- doc list / status pills ----------
+async function refreshDocs() {
+  const res = await fetch('/documents');
+  const docs = await res.json();
+  const ul = $('docs');
+  ul.innerHTML = '';
+  $('doc-count').textContent = docs.length;
+  $('docs-count-h').textContent = docs.length;
+  let totalChunks = 0;
+  if (!docs.length) {
+    ul.innerHTML = '<li class="empty">— empty —</li>';
+    $('chunk-count').textContent = '0';
+    return;
+  }
+  for (const d of docs) {
+    totalChunks += d.chunks;
+    const li = document.createElement('li');
+    const pages = d.pages.length ? `${d.pages[0]}–${d.pages[d.pages.length-1]}` : '?';
+    li.innerHTML = `
+      <div class="id">${d.doc_id}</div>
+      <div class="meta">${d.chunks} chunks · pages ${pages}</div>`;
+    ul.appendChild(li);
+  }
+  $('chunk-count').textContent = totalChunks;
+}
+
+function setState(state, text) {
+  const led = $('state-led');
+  led.className = 'led ' + (state || 'idle');
+  $('state-text').textContent = text;
+}
+
+// ---------- upload ----------
+const drop = $('drop');
+['dragover', 'dragenter'].forEach(e =>
+  drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(e =>
+  drop.addEventListener(e, () => drop.classList.remove('over')));
+drop.addEventListener('drop', ev => {
+  ev.preventDefault();
+  const f = ev.dataTransfer.files[0];
+  if (f) uploadFile(f);
+});
+$('pdf').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (f) uploadFile(f);
+});
+
+async function uploadFile(f) {
+  if (!f.name.toLowerCase().endsWith('.pdf')) {
+    setStatus('only .pdf files', 'err'); return;
+  }
+  setStatus(`uploading ${f.name}…`, '');
+  setState('warn', 'ingesting');
+  const fd = new FormData();
+  fd.append('file', f);
+  try {
+    const res = await fetch('/ingest', { method: 'POST', body: fd });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'ingest failed');
+    setStatus(`✓ indexed ${json.chunks} chunks · total ${json.total_chunks}`, 'ok');
+    await refreshDocs();
+    setState('idle', 'idle');
+  } catch (e) {
+    setStatus('✗ ' + e.message, 'err');
+    setState('bad', 'error');
+  }
+}
+function setStatus(t, cls) {
+  const el = $('ingest-status');
+  el.textContent = t;
+  el.className = 'status ' + (cls || '');
+}
+
+// ---------- step rendering ----------
+function shortTime() {
+  const d = new Date();
+  return d.toTimeString().slice(0, 8);
+}
+
+function makeStep(step) {
+  const isErr = step.kind === 'tool_result' && step.data && step.data.ok === false;
+  const wrap = document.createElement('div');
+  wrap.className = 'step ' + step.kind + (isErr ? ' err' : '');
+
+  const tagText = {
+    user: 'question',
+    thinking: 'reasoning',
+    tool_call: '→ tool',
+    tool_result: isErr ? 'tool error' : 'result',
+    answer: 'answer',
+    error: 'error',
+  }[step.kind] || step.kind;
+
+  stepCount++;
+  const head = document.createElement('div');
+  head.className = 'step-head';
+  head.innerHTML = `
+    <span class="step-tag">${tagText}</span>
+    <span class="step-num">#${stepCount}</span>
+    <span class="step-time">${shortTime()}</span>`;
+  wrap.appendChild(head);
+
+  const body = document.createElement('div');
+  body.className = 'step-body';
+
+  // answer: linkify [chunk_ids] into clickable badges
+  if (step.kind === 'answer') {
+    body.innerHTML = renderAnswer(step.content);
+  } else {
+    body.textContent = step.content;
+  }
+  wrap.appendChild(body);
+  return wrap;
+}
+
+function renderAnswer(text) {
+  // escape, then turn [id_with_#42] into a badge
+  const escape = (s) => s.replace(/[&<>"]/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'
+  }[c]));
+  return escape(text).replace(/\[([a-zA-Z0-9_\-]+#\d+)\]/g, (_m, id) =>
+    `<span class="cite" data-id="${id}">[${id}]</span>`);
+}
+
+function renderEvidence(evidence) {
+  if (!evidence || !evidence.length) return null;
+  const seen = {};
+  for (const h of evidence) if (!seen[h.id]) seen[h.id] = h;
+  const arr = Object.values(seen).sort((a, b) => b.score - a.score);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'evidence';
+  const head = document.createElement('div');
+  head.className = 'evidence-head';
+  head.textContent = `evidence · ${arr.length} chunk${arr.length === 1 ? '' : 's'}`;
+  wrap.appendChild(head);
+
+  for (const h of arr) {
+    const pct = Math.max(0, Math.min(1, (h.score + 1) / 2)) * 100;
+    const row = document.createElement('div');
+    row.className = 'ev-row';
+    row.dataset.id = h.id;
+    row.innerHTML = `
+      <div class="ev-id">[${h.id}]</div>
+      <div class="ev-page">p.${h.page}</div>
+      <div class="ev-bar"><div style="width:${pct}%"></div></div>
+      <div class="ev-score">${Number(h.score).toFixed(3)}</div>`;
+    wrap.appendChild(row);
+  }
+  return wrap;
+}
+
+// wire citation badges (event delegation on the trace container)
+$('trace').addEventListener('click', (e) => {
+  const cite = e.target.closest('.cite');
+  if (!cite) return;
+  const id = cite.dataset.id;
+  cite.classList.remove('highlight');
+  void cite.offsetWidth; // restart animation
+  cite.classList.add('highlight');
+  const row = document.querySelector(`.ev-row[data-id="${CSS.escape(id)}"]`);
+  if (row) {
+    document.querySelectorAll('.ev-row.highlight').forEach(r => r.classList.remove('highlight'));
+    row.classList.add('highlight');
+    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+});
+
+// ---------- ask ----------
+async function ask() {
+  const q = $('question').value.trim();
+  if (!q) return;
+  const trace = $('trace');
+  trace.innerHTML = '';
+  stepCount = 0;
+  trace.appendChild(makeStep({ kind: 'user', content: q }));
+
+  $('ask').disabled = true;
+  setState('warn', 'thinking…');
+
+  // live cursor placeholder
+  const cursor = document.createElement('div');
+  cursor.className = 'step thinking';
+  cursor.innerHTML = `<div class="step-head">
+      <span class="step-tag">awaiting</span><span class="step-num">…</span></div>
+    <div class="step-body"><span class="live-cursor"></span></div>`;
+  trace.appendChild(cursor);
+
+  let answeredOk = false;
+  try {
+    const res = await fetch('/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: q }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      throw new Error(err.detail || res.statusText);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    outer:
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf('\n\n')) !== -1) {
+        const raw = buf.slice(0, idx);
+        buf = buf.slice(idx + 2);
+        let evName = 'message';
+        const dataLines = [];
+        for (const line of raw.split('\n')) {
+          if (line.startsWith('event:')) evName = line.slice(6).trim();
+          else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+        }
+        if (evName === 'done') break outer;
+        try {
+          const step = JSON.parse(dataLines.join('\n'));
+          // remove live cursor on first real step
+          if (cursor.parentNode) cursor.remove();
+          trace.appendChild(makeStep(step));
+          if (step.kind === 'answer') {
+            const ev = renderEvidence(step.data && step.data.evidence);
+            if (ev) trace.appendChild(ev);
+            answeredOk = true;
+          }
+          window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+        } catch (_) { /* malformed */ }
+      }
+    }
+  } catch (e) {
+    if (cursor.parentNode) cursor.remove();
+    trace.appendChild(makeStep({ kind: 'error', content: e.message }));
+  } finally {
+    if (cursor.parentNode) cursor.remove();
+    $('ask').disabled = false;
+    setState(answeredOk ? 'idle' : 'bad', answeredOk ? 'idle' : 'error');
+  }
+}
+
+$('ask').onclick = ask;
+$('question').addEventListener('keydown', (e) => { if (e.key === 'Enter') ask(); });
+
+// example chips
+document.querySelectorAll('.examples .ex').forEach(b => {
+  b.onclick = () => { $('question').value = b.textContent; $('question').focus(); };
+});
+
+refreshDocs();
+</script>
+</body>
+</html>
